@@ -235,7 +235,7 @@ def checkout_url(uid):
                   custom_text={"submit": {"message": f"お申し込みにより、利用規約（{config.TERMS_URL}）に同意したものとします。"}},
                   line_items=[{"price": price, "quantity": d["seats"], "tax_rates": [billing.tax_rate(inclusive=True)]}],
                   subscription_data={"metadata": md}, metadata=md,
-                  success_url=f"{config.BASE_URL}/paid?t={billing.sign(uid)}",
+                  success_url=f"{config.BASE_URL}/paid?t={billing.sign(uid)}&cs={{CHECKOUT_SESSION_ID}}",
                   cancel_url=f"{config.BASE_URL}/canceled")
     if u.get("stripe_customer"):
         params["customer"] = u["stripe_customer"]

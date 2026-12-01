@@ -333,7 +333,7 @@ def checkout(uid, plan, yearly=False):
         mode="subscription", line_items=items, client_reference_id=uid,
         subscription_data={"metadata": {"uid": uid}},
         metadata={"uid": uid, "plan": plan, "interval": "year" if yearly else "month"},
-        success_url=f"{config.BASE_URL}/paid?t={sign(uid)}",
+        success_url=f"{config.BASE_URL}/paid?t={sign(uid)}&cs={{CHECKOUT_SESSION_ID}}",
         cancel_url=f"{config.BASE_URL}/canceled",
         locale="ja",
         custom_text={"submit": {"message": f"お申し込みにより、利用規約（{config.TERMS_URL}）に同意したものとします。"}},
@@ -764,3 +764,21 @@ def handle_webhook(payload: bytes, sig: str):
         if customer:
             referral.on_refund(customer)
     return notices
+
+
+def paid_conversion(uid, cs):
+    """申込完了ページで Google 広告へ送る「有料申込」の中身。新しく有料プランを申し込んだ直後だけ返す。
+
+    支払い方法の変更やプラン変更から戻ったとき（cs なし）、回数券の購入、他人の決済番号は対象外。"""
+    if not (config.GADS_PAID_SEND_TO and cs and cs.startswith("cs_")):
+        return None
+    try:
+        sess = plain(_stripe().checkout.Session.retrieve(cs))
+    except Exception:
+        log.warning("paid_conversion: checkout session not found")
+        return None
+    if (sess.get("mode") != "subscription" or sess.get("status") != "complete"
+            or sess.get("client_reference_id") != uid):
+        return None
+    return {"send_to": config.GADS_PAID_SEND_TO, "value": int(sess.get("amount_total") or 0),
+            "currency": "JPY", "transaction_id": sess["id"]}
