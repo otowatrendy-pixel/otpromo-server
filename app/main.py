@@ -355,10 +355,28 @@ async def admin_line_webhook(request: Request, x_line_signature: str = Header(""
     return {"ok": True}
 
 
+def _gads_tag(cv):
+    """Google 広告の「有料申込」コンバージョンを1回送るタグ。cv が None なら空。"""
+    if not cv:
+        return ""
+    tag = html.escape(config.GADS_TAG_ID)
+    return (f'<script async src="https://www.googletagmanager.com/gtag/js?id={tag}"></script>'
+            "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}"
+            f"gtag('js',new Date());gtag('config',{json.dumps(config.GADS_TAG_ID)});"
+            f"gtag('event','conversion',{json.dumps(cv)});</script>")
+
+
 @app.get("/paid")
-def paid(t: str = ""):
+def paid(t: str = "", cs: str = ""):
+    cv = None
+    uid = billing.unsign(t or "")
+    if uid and cs:
+        try:
+            cv = billing.paid_conversion(uid, cs)
+        except Exception:
+            log.exception("paid conversion")
     return page("ありがとうございました", f"""<p>お手続きが完了しました。LINEに戻って、そのままお使いください。</p>
-<a class=btn href="https://line.me/R/">LINEに戻る</a>""")
+<a class=btn href="https://line.me/R/">LINEに戻る</a>{_gads_tag(cv)}""")
 
 
 @app.get("/canceled")
