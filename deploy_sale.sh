@@ -40,7 +40,7 @@ fi
 
 # 定期実行（本番だけ。試験の環境には付けない）：bash deploy_sale.sh schedule
 #   毎日9時 /cron/daily（お試し期限の3日前のお知らせ・日報など）、5分ごと /cron/often（予約した内見FAX・路線価の返信待ち30分・FAXの結果など）、
-#   毎日3時30分 売買版のFirestore（sale）を丸ごと書き出す（賃貸版の otpromo-backup とは別。保存先は同じで30日で自動で消える）
+#   毎日3時30分 売買版のFirestore（sale）を丸ごと書き出す（賃貸版の otpromo-backup とは別。保存先は同じで30日で自動で消える。保存先にフォルダ名を付けると2回目以降が400エラーで失敗するため、バケット直下にする。12/16修正）
 if [ "${1:-}" = "schedule" ]; then
   if [ -n "$STAGE" ]; then echo "試験の環境には定期実行を付けません（必要なときは手で /cron/often を呼んでください）。"; exit 1; fi
   gcloud services enable cloudscheduler.googleapis.com
@@ -62,7 +62,7 @@ if [ "${1:-}" = "schedule" ]; then
   gcloud scheduler jobs delete otpromo-sale-backup --location=$REGION --quiet >/dev/null 2>&1 || true
   gcloud scheduler jobs create http otpromo-sale-backup --location=$REGION --schedule="30 3 * * *" --time-zone=Asia/Tokyo \
     --uri="https://firestore.googleapis.com/v1/projects/$PROJECT/databases/$DB:exportDocuments" \
-    --http-method=POST --headers="Content-Type=application/json" --message-body="{\"outputUriPrefix\":\"$BACKUP/sale\"}" \
+    --http-method=POST --headers="Content-Type=application/json" --message-body="{\"outputUriPrefix\":\"$BACKUP\"}" \
     --oauth-service-account-email=$SA --oauth-token-scope=https://www.googleapis.com/auth/datastore >/dev/null
   echo "売買版の定期実行（毎日9時・5分ごと・毎日3時30分のバックアップ、日本時間）を設定しました。賃貸版の定期実行には触れていません。"
   exit 0
