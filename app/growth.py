@@ -10,6 +10,7 @@
 import logging
 from datetime import datetime, timedelta
 
+import config
 import line
 import store
 import texts
@@ -220,19 +221,21 @@ def weekly_report():
     paid_now = sum(1 for _, u in users if (u.get("plan") or "free") in ("light", "unlimited") and not u.get("review"))
     t = store.now().astimezone(store.JST)
     key = t.strftime("%Y%m")
-    goal = TARGETS.get(key)
+    sale = config.APP_MODE == "sale"
+    goal = None if sale else TARGETS.get(key)  # 目標人数は賃貸版のもの。売買版には載せない（12/16 総点検）
     goal_line = (f"今月末の目標：{goal}人 → いま{paid_now}人（あと{max(0, goal - paid_now)}人）" if goal
                  else f"いまの有料の方：{paid_now}人")
-    text = (f"{t.month}月{t.day}日（月）の週報です。\n\n"
+    text = (f"{t.month}月{t.day}日（月）の{'売買版の' if sale else ''}週報です。\n\n"
             f"■人数の流れ（これまでの合計）\n"
             f"友だち追加 {f['friends']}人\n→ 登録 {f['registered']}人\n→ 初めて送った {f['first_doc']}人\n"
             f"→ 5件使った {f['five_docs']}人\n→ 有料 {f['paid']}人\n→ 翌月も継続 {f['continued']}人\n\n"
-            f"■目標との差（有料の方）\n{goal_line}\n"
-            "目標：11月末10人・12月末23人・1月末38人・2月末57人（2月末に30人未満なら見直し）\n")
+            + (f"■有料の方\n{goal_line}\n" if sale else
+               f"■目標との差（有料の方）\n{goal_line}\n"
+               "目標：11月末10人・12月末23人・1月末38人・2月末57人（2月末に30人未満なら見直し）\n"))
     try:
         import youbou
         text += "\n" + youbou.weekly_lines()
     except Exception:
         log.exception("週報：ご要望の一覧")
-    delivery.send_notice(usage.ADMIN_MAIL, "【1分資料 週報】", text)
+    delivery.send_notice(usage.ADMIN_MAIL, "【1分資料 売買版 週報】" if sale else "【1分資料 週報】", text)
     return {"funnel": f, "paid_now": paid_now, "goal": goal}
